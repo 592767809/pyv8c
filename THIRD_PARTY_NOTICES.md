@@ -128,7 +128,7 @@ pip-licenses --format=markdown --with-urls --with-license-file
 
 统一原生扩展的音频组件使用 PyO3 0.27.2、RustFFT 6.4.1 及其运行时依赖。扩展采用 Chromium 的 FFT 数据布局，对应的上游许可证在 `third_party_licenses/CHROMIUM-LICENSE.txt`。所链接的 Rust crate 许可证文本在 `third_party_licenses/AUDIO-RUST-CRATES-LICENSES.txt`。构建脚本使用 `cc` 编译 DOM C++ 源码，并使用 `sha2` 记录源码摘要。这两个 crate 仅在构建期间使用。依赖升级后应重新核对并更新许可证材料。
 
-Canvas 2D 使用 rust-skia 0.156.0 和 Skia m156.5。原文见 [RUST-SKIA-LICENSE.txt](third_party_licenses/RUST-SKIA-LICENSE.txt) 和 [SKIA-LICENSE.txt](third_party_licenses/SKIA-LICENSE.txt)。编解码器及相关依赖的上游许可见 [SKIA-THIRD-PARTY-LICENSES.txt](third_party_licenses/SKIA-THIRD-PARTY-LICENSES.txt)。发布前按目标平台的链接产物审核。
+Canvas 2D 使用 rust-skia 0.156.0 和 Skia m156.5。`toDataURL` 的 PNG 仍由 `zlib_level1` 按 4096 字节 IDAT 分块写出。原文见 [RUST-SKIA-LICENSE.txt](third_party_licenses/RUST-SKIA-LICENSE.txt) 和 [SKIA-LICENSE.txt](third_party_licenses/SKIA-LICENSE.txt)。编解码器及相关依赖的上游许可见 [SKIA-THIRD-PARTY-LICENSES.txt](third_party_licenses/SKIA-THIRD-PARTY-LICENSES.txt)。发布前按目标平台的链接产物审核。
 
 Rust document layout links Taffy 0.11.0, unicode-linebreak 0.1.5 and unicode-segmentation 1.13.3. See [LAYOUT-RUST-CRATES-LICENSES.txt](third_party_licenses/LAYOUT-RUST-CRATES-LICENSES.txt).
 
