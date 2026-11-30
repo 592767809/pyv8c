@@ -86,7 +86,7 @@ def bitmap_source_image(source):
         if source._width and source._height:
             pixels = bytes(int(source._data[index]) for index in range(4 * source._width * source._height))
             return RasterImage.from_rgba(source._width, source._height, pixels)
-    for name in ("_bytes", "_body", "_buffer"):
+    for name in ("_bytes", "_body", "_buffer", "_image_bytes"):
         data = getattr(source, name, None)
         if isinstance(data, (bytes, bytearray)) and data:
             return RasterImage.decode(bytes(data))

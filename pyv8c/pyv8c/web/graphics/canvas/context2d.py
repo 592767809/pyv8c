@@ -492,8 +492,8 @@ class CanvasRenderingContext2D:
             raise enum_error(interface, 'fill', rule, "CanvasFillRule")
         if self._surface is not None:
             rgba, gradient = self._brush(self._fill)
-            self._surface.draw_path(list(self._path), rgba, gradient, self._composite,
-                                    None, rule == "evenodd")
+            self._surface.draw_verbs(self._path.fill_verbs(), rgba, gradient, self._composite,
+                                     None, rule == "evenodd")
 
     def fn_stroke(self, *_):
         if self._surface is not None:

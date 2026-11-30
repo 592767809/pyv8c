@@ -1,4 +1,5 @@
 use pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes};
+use skia_safe::path::AddPathMode;
 use skia_safe::{
     AlphaType, BlendMode, Color, Color4f, ColorType, Data, FilterMode, Font, FontMgr, Image,
     ImageInfo, Matrix, Paint, PathBuilder, PathFillType, Point, Rect, SamplingOptions, Surface,
@@ -85,6 +86,53 @@ fn blend_mode(mode: &str) -> BlendMode {
         "luminosity" => BlendMode::Luminosity,
         _ => BlendMode::SrcOver,
     }
+}
+
+fn wrap_degrees(angle: f32) -> f32 {
+    // Skia reduces an angle only when it is strictly inside (-360, 360).
+    // ±360 becomes a zero sweep, so a full turn has to be split before this.
+    let mut wrapped = angle % 360.0;
+    if wrapped <= -360.0 || wrapped >= 360.0 {
+        wrapped = 0.0;
+    }
+    wrapped
+}
+
+fn add_ellipse_arc(path: &mut PathBuilder, nums: &[f32]) {
+    if nums.len() < 8 || !nums[..8].iter().all(|value| value.is_finite()) {
+        return;
+    }
+    let (cx, cy, ux, uy, vx, vy, start, sweep) = (
+        nums[0], nums[1], nums[2], nums[3], nums[4], nums[5], nums[6], nums[7],
+    );
+    let mut remaining = sweep.to_degrees();
+    if remaining == 0.0 || remaining.abs() > 3600.0 {
+        return;
+    }
+    let mut arc = PathBuilder::new();
+    let mut angle = wrap_degrees(start.to_degrees());
+    // Pieces stay at most 180°. A single ±360° sweep would collapse to nothing.
+    while remaining.abs() > 1.0e-4 {
+        let step = remaining.clamp(-180.0, 180.0);
+        if step == 0.0 {
+            break;
+        }
+        arc.arc_to(
+            Rect::new(-1.0, -1.0, 1.0, 1.0),
+            angle,
+            step,
+            arc.is_empty(),
+        );
+        angle = wrap_degrees(angle + step);
+        remaining -= step;
+    }
+    if arc.is_empty() {
+        return;
+    }
+    // Unit-circle (cos, sin) maps to center + u*cos + v*sin. Points are already
+    // in device space, so this is the only transform applied to the arc.
+    let matrix = Matrix::new_all(ux, vx, cx, uy, vy, cy, 0.0, 0.0, 1.0);
+    path.add_path_with_transform(&arc.detach(), &matrix, AddPathMode::Extend);
 }
 
 fn brush(rgba: Rgba, gradient: Option<Gradient>, blend: &str, stroke: Option<Stroke>) -> Paint {
@@ -399,6 +447,47 @@ impl RasterCanvas {
             let closed = part.len() > 1 && part.first() == part.last();
             let points: Vec<_> = part.into_iter().map(Point::from).collect();
             path.add_polygon(&points, closed);
+        }
+        self.with_surface(|surface| {
+            surface
+                .canvas()
+                .draw_path(&path.detach(), &brush(rgba, gradient, blend, stroke));
+        })
+    }
+
+    fn draw_verbs(
+        &mut self,
+        verbs: Vec<(String, Vec<f32>)>,
+        rgba: Rgba,
+        gradient: Option<Gradient>,
+        blend: &str,
+        stroke: Option<Stroke>,
+        even_odd: bool,
+    ) -> PyResult<()> {
+        let mut path = PathBuilder::new();
+        if even_odd {
+            path.set_fill_type(PathFillType::EvenOdd);
+        }
+        for (op, nums) in verbs {
+            match op.as_str() {
+                "M" if nums.len() >= 2 => {
+                    path.move_to((nums[0], nums[1]));
+                }
+                "L" if nums.len() >= 2 => {
+                    path.line_to((nums[0], nums[1]));
+                }
+                "Q" if nums.len() >= 4 => {
+                    path.quad_to((nums[0], nums[1]), (nums[2], nums[3]));
+                }
+                "C" if nums.len() >= 6 => {
+                    path.cubic_to((nums[0], nums[1]), (nums[2], nums[3]), (nums[4], nums[5]));
+                }
+                "E" => add_ellipse_arc(&mut path, &nums),
+                "Z" => {
+                    path.close();
+                }
+                _ => {}
+            }
         }
         self.with_surface(|surface| {
             surface
